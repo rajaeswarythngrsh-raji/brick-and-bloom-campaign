@@ -33,7 +33,7 @@ body{
   min-height:100vh;
   padding:24px;
 }
-.container{max-width:980px;margin:0 auto}
+.container{max-width:1120px;margin:0 auto}
 .app-header{
   display:flex;
   align-items:flex-end;
@@ -60,12 +60,12 @@ h1{
 .header-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
 .grid{
   display:grid;
-  grid-template-columns:minmax(0,1.05fr) minmax(280px,.95fr);
+  grid-template-columns:minmax(0,1fr) minmax(330px,.82fr);
   gap:18px;
   align-items:start;
 }
 .card{
-  background:rgba(255,255,255,.92);
+  background:rgba(255,255,255,.94);
   border:1px solid rgba(223,231,239,.95);
   border-radius:8px;
   box-shadow:var(--shadow);
@@ -79,7 +79,7 @@ p{line-height:1.6;margin:0}
 .muted{color:var(--muted)}
 .stats{
   display:grid;
-  grid-template-columns:repeat(3,1fr);
+  grid-template-columns:repeat(4,1fr);
   gap:10px;
   margin-bottom:16px;
 }
@@ -111,13 +111,33 @@ p{line-height:1.6;margin:0}
   width:0;
 }
 .mission-card{border-left:5px solid var(--teal)}
-.mission-text{
-  background:var(--success);
-  border:1px solid #b6f0dc;
+.mission-grid{
+  display:grid;
+  gap:12px;
+  margin-top:14px;
+}
+.mission-item{
+  align-items:flex-start;
+  background:#f8fafc;
+  border:1px solid var(--line);
   border-radius:8px;
-  margin:14px 0;
+  display:grid;
+  gap:12px;
+  grid-template-columns:1fr auto;
   padding:14px;
 }
+.mission-item.done{
+  background:var(--success);
+  border-color:#b6f0dc;
+}
+.mission-kicker{
+  color:var(--teal);
+  font-size:12px;
+  font-weight:700;
+  text-transform:uppercase;
+}
+.mission-title{font-weight:700;margin-top:2px}
+.mission-reward{color:var(--muted);font-size:13px;margin-top:6px}
 .empty-state{
   background:var(--warning);
   border:1px solid #ffd8a8;
@@ -125,7 +145,21 @@ p{line-height:1.6;margin:0}
   margin-top:12px;
   padding:14px;
 }
-.form-row{margin-top:14px}
+.form-list{display:grid;gap:16px;margin-top:14px}
+.habit-form{
+  border:1px solid var(--line);
+  border-radius:8px;
+  padding:14px;
+}
+.habit-form h3{align-items:center;display:flex;justify-content:space-between;margin-bottom:10px}
+.habit-number{
+  background:#eef4f8;
+  border-radius:999px;
+  color:var(--muted);
+  font-size:12px;
+  padding:4px 9px;
+}
+.form-row{margin-top:12px}
 label{
   display:block;
   font-size:13px;
@@ -165,6 +199,7 @@ button{
 .primary{background:linear-gradient(135deg,var(--orange),#ff8f6b);color:#fff}
 .secondary{background:#eef4f8;color:var(--ink)}
 .ghost{background:transparent;color:var(--orange-dark);padding-inline:8px}
+.complete-btn{min-width:112px}
 button:disabled{cursor:not-allowed;filter:grayscale(.2);opacity:.58}
 .badge-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .badge{
@@ -200,13 +235,14 @@ button:disabled{cursor:not-allowed;filter:grayscale(.2);opacity:.58}
 }
 .toast.show{opacity:1;transform:translate(-50%,0);visibility:visible}
 .hidden{display:none}
-@media (max-width:760px){
+@media (max-width:860px){
   body{padding:16px}
   .app-header{align-items:flex-start;flex-direction:column}
   .header-actions{justify-content:flex-start}
   h1{font-size:52px}
   .grid,.stats{grid-template-columns:1fr}
-  .button-row button{width:100%}
+  .mission-item{grid-template-columns:1fr}
+  .mission-item button,.button-row button{width:100%}
 }
 </style>
 </head>
@@ -214,11 +250,11 @@ button:disabled{cursor:not-allowed;filter:grayscale(.2);opacity:.58}
 <main class="container">
   <header class="app-header">
     <div>
-      <p class="eyebrow">Daily habit loop</p>
+      <p class="eyebrow">4 daily cue-based missions</p>
       <h1>Habit Journey</h1>
     </div>
     <div class="header-actions">
-      <button class="secondary" type="button" id="editHabitBtn">Edit Habit</button>
+      <button class="secondary" type="button" id="editHabitBtn">Edit Habits</button>
       <button class="ghost" type="button" id="resetBtn">Reset</button>
     </div>
   </header>
@@ -226,72 +262,43 @@ button:disabled{cursor:not-allowed;filter:grayscale(.2);opacity:.58}
   <section class="grid" aria-label="Habit tracker">
     <div class="stack">
       <section class="card" aria-labelledby="progressTitle">
-        <h2 id="progressTitle">Progress</h2>
+        <h2 id="progressTitle">Collective Progress</h2>
         <div class="stats">
           <div class="stat"><span>XP</span><strong id="xp">0</strong></div>
           <div class="stat"><span>Level</span><strong id="level">1</strong></div>
           <div class="stat"><span>Streak</span><strong id="streak">0</strong></div>
+          <div class="stat"><span>Today</span><strong id="todayCount">0/4</strong></div>
         </div>
         <div class="progress-meta">
           <strong id="nextLevelText">0 / 100 XP</strong>
-          <span class="muted" id="todayStatus">Not completed today</span>
+          <span class="muted" id="todayStatus">0 of 4 missions complete</span>
         </div>
-        <div class="progress" role="progressbar" aria-label="Progress to next level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="progress" role="progressbar" aria-label="Collective daily XP" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
           <div id="fill" class="fill"></div>
         </div>
       </section>
 
       <section id="mission" class="card mission-card" aria-labelledby="missionTitle">
-        <h2 id="missionTitle">Today's Mission</h2>
-        <p class="muted" id="missionIntro">Set up a habit loop and your daily mission will appear here.</p>
-        <p id="missionText" class="mission-text hidden"></p>
-        <div id="emptyMission" class="empty-state">Start small: a good habit should feel almost too easy to skip.</div>
-        <div class="button-row">
-          <button class="primary" type="button" id="completeBtn">I Did It</button>
-        </div>
+        <h2 id="missionTitle">Today's 4 Missions</h2>
+        <p class="muted" id="missionIntro">Set up four cue-based habits. Each completed mission adds 25 XP, and all four finish the day at 100 XP.</p>
+        <div id="missionList" class="mission-grid"></div>
+        <div id="emptyMission" class="empty-state">Build all four habits first. A complete daily system should cover four tiny actions you can realistically repeat.</div>
       </section>
 
       <section class="card" aria-labelledby="rewardTitle">
         <h2 id="rewardTitle">Rewards</h2>
-        <p id="message" class="muted">Complete your first mission to unlock momentum.</p>
+        <p id="message" class="muted">Complete your first mission to start building collective momentum.</p>
         <div id="badges" class="badge-list" aria-label="Achievement badges"></div>
       </section>
     </div>
 
     <section id="builder" class="card" aria-labelledby="builderTitle">
-      <h2 id="builderTitle">Build Your Habit Loop</h2>
-      <p class="muted">Choose a reliable cue, keep the action tiny, and make the reward immediate.</p>
-
-      <div class="form-row">
-        <label for="cue">Cue</label>
-        <select id="cue">
-          <option value="">Choose a cue</option>
-          <option>After lunch</option>
-          <option>After brushing teeth</option>
-          <option>When I sit at my desk</option>
-          <option>Before sleep</option>
-        </select>
-      </div>
-
-      <div class="form-row">
-        <label for="routine">Tiny action</label>
-        <input id="routine" maxlength="90" placeholder="Drink 3 sips of water">
-        <p class="hint">Keep it specific enough that you can do it in under two minutes.</p>
-      </div>
-
-      <div class="form-row">
-        <label for="reward">Reward</label>
-        <select id="reward">
-          <option value="">Choose a reward</option>
-          <option>Watch streak grow</option>
-          <option>Achievement badge</option>
-          <option>Encouraging message</option>
-        </select>
-      </div>
-
+      <h2 id="builderTitle">Build Your 4 Habit Loops</h2>
+      <p class="muted">Pair each tiny action with a clear cue. Your streak grows when all four missions are completed in a day.</p>
+      <div id="habitForms" class="form-list"></div>
       <p id="formError" class="error" aria-live="polite"></p>
       <div class="button-row">
-        <button class="primary" type="button" id="saveBtn">Save Habit</button>
+        <button class="primary" type="button" id="saveBtn">Save 4 Habits</button>
       </div>
     </section>
   </section>
@@ -301,19 +308,38 @@ button:disabled{cursor:not-allowed;filter:grayscale(.2);opacity:.58}
 
 <script>
 const storageKey = "habitJourney";
-const xpPerCompletion = 25;
+const habitCount = 4;
+const xpPerMission = 25;
+const dailyXpGoal = 100;
 const levelSize = 100;
+const cueOptions = [
+  "After waking up",
+  "After breakfast",
+  "After lunch",
+  "When I sit at my desk",
+  "After work",
+  "After dinner",
+  "After brushing teeth",
+  "Before sleep"
+];
+const rewardOptions = [
+  "Watch collective XP grow",
+  "Achievement badge",
+  "Encouraging message",
+  "Mark the mission complete"
+];
 const messages = [
-  "You've completed the hardest part: starting.",
-  "Your brain is noticing the pattern.",
-  "Consistency beats intensity.",
-  "Each repetition strengthens the pathway.",
-  "This behavior is becoming part of your identity."
+  "One mission done. The daily system is moving.",
+  "Good rhythm. Keep following the cues.",
+  "Halfway or more is momentum you can feel.",
+  "All four missions complete. That is a full habit day.",
+  "Your routines are becoming a connected identity system."
 ];
 const badgeRules = [
-  { id:"architect", label:"&#127942; Habit Architect", unlock:function(state){ return state.totalCompletions >= 1; } },
-  { id:"momentum", label:"&#9889; Momentum Builder", unlock:function(state){ return state.streak >= 3; } },
-  { id:"identity", label:"&#127793; Identity Shifter", unlock:function(state){ return state.xp >= 250; } }
+  { id:"architect", label:"&#127942; Habit Architect", unlock:function(state){ return state.totalMissions >= 1; } },
+  { id:"collector", label:"&#9889; 100 XP Day", unlock:function(state){ return state.fullDays >= 1; } },
+  { id:"momentum", label:"&#128293; Collective Streak", unlock:function(state){ return state.streak >= 3; } },
+  { id:"identity", label:"&#127793; Identity Shifter", unlock:function(state){ return state.xp >= 400; } }
 ];
 let state = loadState();
 
@@ -321,18 +347,16 @@ const els = {
   xp:document.getElementById("xp"),
   level:document.getElementById("level"),
   streak:document.getElementById("streak"),
+  todayCount:document.getElementById("todayCount"),
   fill:document.getElementById("fill"),
   progress:document.querySelector(".progress"),
   nextLevelText:document.getElementById("nextLevelText"),
   todayStatus:document.getElementById("todayStatus"),
-  cue:document.getElementById("cue"),
-  routine:document.getElementById("routine"),
-  reward:document.getElementById("reward"),
   builder:document.getElementById("builder"),
+  habitForms:document.getElementById("habitForms"),
   missionIntro:document.getElementById("missionIntro"),
-  missionText:document.getElementById("missionText"),
+  missionList:document.getElementById("missionList"),
   emptyMission:document.getElementById("emptyMission"),
-  completeBtn:document.getElementById("completeBtn"),
   saveBtn:document.getElementById("saveBtn"),
   editHabitBtn:document.getElementById("editHabitBtn"),
   resetBtn:document.getElementById("resetBtn"),
@@ -342,39 +366,70 @@ const els = {
   toast:document.getElementById("toast")
 };
 
-els.saveBtn.addEventListener("click", saveHabit);
-els.completeBtn.addEventListener("click", completeMission);
+buildForms();
+els.saveBtn.addEventListener("click", saveHabits);
 els.editHabitBtn.addEventListener("click", function(){ els.builder.scrollIntoView({ behavior:"smooth", block:"start" }); });
 els.resetBtn.addEventListener("click", resetProgress);
-
 render();
+
+function blankHabit(){
+  return { cue:"", routine:"", reward:"" };
+}
+
+function defaultHabits(){
+  return Array.from({ length:habitCount }, blankHabit);
+}
 
 function loadState(){
   const fallback = {
-    cue:"",
-    routine:"",
-    reward:"",
+    habits:defaultHabits(),
     xp:0,
     streak:0,
-    lastCompleted:"",
-    totalCompletions:0
+    completedByDate:{},
+    fullDays:0,
+    totalMissions:0,
+    lastFullDay:"",
+    lastMessage:""
   };
   try{
-    return Object.assign(fallback, JSON.parse(localStorage.getItem(storageKey)) || migrateOldState());
+    const saved = JSON.parse(localStorage.getItem(storageKey));
+    if(saved){
+      return normalizeState(Object.assign(fallback, saved));
+    }
+    return normalizeState(Object.assign(fallback, migrateOldState()));
   }catch(error){
     return fallback;
   }
 }
 
+function normalizeState(nextState){
+  if(!Array.isArray(nextState.habits)) nextState.habits = defaultHabits();
+  nextState.habits = nextState.habits.slice(0, habitCount);
+  while(nextState.habits.length < habitCount) nextState.habits.push(blankHabit());
+  nextState.completedByDate = nextState.completedByDate || {};
+  nextState.fullDays = Number(nextState.fullDays || 0);
+  nextState.totalMissions = Number(nextState.totalMissions || 0);
+  nextState.lastFullDay = nextState.lastFullDay || "";
+  return nextState;
+}
+
 function migrateOldState(){
-  return {
+  const legacyHabit = {
     cue:localStorage.getItem("habitCue") || "",
     routine:localStorage.getItem("habitRoutine") || "",
-    reward:localStorage.getItem("habitReward") || "",
+    reward:localStorage.getItem("habitReward") || ""
+  };
+  const habits = defaultHabits();
+  if(legacyHabit.cue || legacyHabit.routine || legacyHabit.reward) habits[0] = legacyHabit;
+  return {
+    habits:habits,
     xp:Number(localStorage.getItem("xp") || 0),
     streak:Number(localStorage.getItem("streak") || 0),
-    lastCompleted:"",
-    totalCompletions:Number(localStorage.getItem("streak") || 0)
+    completedByDate:{},
+    fullDays:0,
+    totalMissions:Number(localStorage.getItem("streak") || 0),
+    lastFullDay:"",
+    lastMessage:""
   };
 }
 
@@ -390,109 +445,201 @@ function todayKey(){
   return year + "-" + month + "-" + day;
 }
 
-function hasHabit(){
-  return Boolean(state.cue && state.routine && state.reward);
+function todaysCompletions(){
+  return state.completedByDate[todayKey()] || [];
 }
 
-function completedToday(){
-  return state.lastCompleted === todayKey();
+function isMissionDone(index){
+  return todaysCompletions().includes(index);
+}
+
+function allHabitsReady(){
+  return state.habits.every(function(habit){
+    return habit.cue && habit.routine && habit.reward;
+  });
+}
+
+function todaysCount(){
+  return todaysCompletions().length;
+}
+
+function buildForms(){
+  els.habitForms.textContent = "";
+  state.habits.forEach(function(habit, index){
+    const form = document.createElement("section");
+    form.className = "habit-form";
+    form.innerHTML =
+      '<h3>Habit Loop <span class="habit-number">' + (index + 1) + ' of 4</span></h3>' +
+      '<div class="form-row">' +
+      '<label for="cue-' + index + '">Cue</label>' +
+      '<select id="cue-' + index + '" data-field="cue" data-index="' + index + '">' +
+      '<option value="">Choose a cue</option>' +
+      cueOptions.map(function(option){ return '<option>' + option + '</option>'; }).join("") +
+      '</select>' +
+      '</div>' +
+      '<div class="form-row">' +
+      '<label for="routine-' + index + '">Tiny action</label>' +
+      '<input id="routine-' + index + '" data-field="routine" data-index="' + index + '" maxlength="90" placeholder="Drink 3 sips of water">' +
+      '<p class="hint">Make it clear enough to complete in under two minutes.</p>' +
+      '</div>' +
+      '<div class="form-row">' +
+      '<label for="reward-' + index + '">Reward</label>' +
+      '<select id="reward-' + index + '" data-field="reward" data-index="' + index + '">' +
+      '<option value="">Choose a reward</option>' +
+      rewardOptions.map(function(option){ return '<option>' + option + '</option>'; }).join("") +
+      '</select>' +
+      '</div>';
+    els.habitForms.appendChild(form);
+  });
+}
+
+function syncFormValues(){
+  state.habits.forEach(function(habit, index){
+    document.getElementById("cue-" + index).value = habit.cue;
+    document.getElementById("routine-" + index).value = habit.routine;
+    document.getElementById("reward-" + index).value = habit.reward;
+  });
 }
 
 function render(){
+  const count = todaysCount();
+  const dailyXp = count * xpPerMission;
   const level = Math.floor(state.xp / levelSize) + 1;
   const xpIntoLevel = state.xp % levelSize;
   els.xp.textContent = state.xp;
   els.level.textContent = level;
   els.streak.textContent = state.streak;
-  els.fill.style.width = xpIntoLevel + "%";
-  els.progress.setAttribute("aria-valuenow", xpIntoLevel);
-  els.nextLevelText.textContent = xpIntoLevel + " / " + levelSize + " XP to Level " + (level + 1);
-  els.todayStatus.textContent = completedToday() ? "Completed today" : "Not completed today";
-
-  els.cue.value = state.cue;
-  els.routine.value = state.routine;
-  els.reward.value = state.reward;
-  els.completeBtn.disabled = !hasHabit() || completedToday();
-  els.editHabitBtn.disabled = !hasHabit();
-
-  if(hasHabit()){
-    els.missionIntro.textContent = "Your current loop is ready.";
-    els.missionText.classList.remove("hidden");
-    els.emptyMission.classList.add("hidden");
-    setMissionText();
-  }else{
-    els.missionIntro.textContent = "Set up a habit loop and your daily mission will appear here.";
-    els.missionText.classList.add("hidden");
-    els.emptyMission.classList.remove("hidden");
-  }
-
-  if(completedToday()){
-    els.completeBtn.textContent = "Done for Today";
-    els.message.textContent = state.lastMessage || "Nice work. Come back tomorrow for the next repetition.";
-  }else{
-    els.completeBtn.textContent = "I Did It";
-    els.message.textContent = state.totalCompletions ? "Ready for today's repetition." : "Complete your first mission to unlock momentum.";
-  }
-
+  els.todayCount.textContent = count + "/4";
+  els.fill.style.width = dailyXp + "%";
+  els.progress.setAttribute("aria-valuenow", dailyXp);
+  els.nextLevelText.textContent = dailyXp + " / " + dailyXpGoal + " collective XP today";
+  els.todayStatus.textContent = count === habitCount ? "All 4 missions complete" : count + " of 4 missions complete";
+  els.editHabitBtn.disabled = false;
+  syncFormValues();
+  renderMissions();
+  renderMessage();
   renderBadges();
 }
 
-function setMissionText(){
-  els.missionText.textContent = "";
-  const cue = document.createElement("strong");
-  cue.textContent = state.cue;
-  const routine = document.createElement("strong");
-  routine.textContent = state.routine;
-  els.missionText.append("When ", cue, " happens next, perform ", routine, ".");
-}
-
-function saveHabit(){
-  const cue = els.cue.value.trim();
-  const routine = els.routine.value.trim();
-  const reward = els.reward.value.trim();
-  if(!cue || !routine || !reward){
-    els.formError.textContent = "Choose a cue, add a tiny action, and choose a reward.";
+function renderMissions(){
+  els.missionList.textContent = "";
+  if(!allHabitsReady()){
+    els.emptyMission.classList.remove("hidden");
+    els.missionIntro.textContent = "Save four complete habit loops to unlock today's missions.";
     return;
   }
-  state.cue = cue;
-  state.routine = routine;
-  state.reward = reward;
+  els.emptyMission.classList.add("hidden");
+  els.missionIntro.textContent = "Follow each cue as it appears today. Complete all four for the full 100 XP day.";
+  state.habits.forEach(function(habit, index){
+    const done = isMissionDone(index);
+    const item = document.createElement("article");
+    item.className = "mission-item" + (done ? " done" : "");
+    const content = document.createElement("div");
+    const kicker = document.createElement("div");
+    kicker.className = "mission-kicker";
+    kicker.textContent = "Mission " + (index + 1) + " - " + (done ? "Complete" : "25 XP");
+    const title = document.createElement("div");
+    title.className = "mission-title";
+    title.append("When ", strongText(habit.cue), " happens, perform ", strongText(habit.routine), ".");
+    const reward = document.createElement("div");
+    reward.className = "mission-reward";
+    reward.textContent = "Reward: " + habit.reward;
+    content.append(kicker, title, reward);
+
+    const button = document.createElement("button");
+    button.className = done ? "secondary complete-btn" : "primary complete-btn";
+    button.type = "button";
+    button.textContent = done ? "Done" : "Complete";
+    button.disabled = done;
+    button.addEventListener("click", function(){ completeMission(index); });
+    item.append(content, button);
+    els.missionList.appendChild(item);
+  });
+}
+
+function strongText(text){
+  const strong = document.createElement("strong");
+  strong.textContent = text;
+  return strong;
+}
+
+function renderMessage(){
+  const count = todaysCount();
+  if(count === habitCount){
+    els.message.textContent = state.lastMessage || "All four missions complete. Your collective habit earned 100 XP today.";
+  }else if(count > 0){
+    els.message.textContent = count + " of 4 missions complete. Keep following the cues until the daily system is closed.";
+  }else if(state.totalMissions){
+    els.message.textContent = "Ready for today's four cue-based missions.";
+  }else{
+    els.message.textContent = "Complete your first mission to start building collective momentum.";
+  }
+}
+
+function saveHabits(){
+  const nextHabits = [];
+  for(let index = 0; index < habitCount; index += 1){
+    nextHabits.push({
+      cue:document.getElementById("cue-" + index).value.trim(),
+      routine:document.getElementById("routine-" + index).value.trim(),
+      reward:document.getElementById("reward-" + index).value.trim()
+    });
+  }
+  const incompleteIndex = nextHabits.findIndex(function(habit){
+    return !habit.cue || !habit.routine || !habit.reward;
+  });
+  if(incompleteIndex >= 0){
+    els.formError.textContent = "Complete cue, tiny action, and reward for Habit Loop " + (incompleteIndex + 1) + ".";
+    return;
+  }
+  state.habits = nextHabits;
   els.formError.textContent = "";
   persist();
   render();
-  showToast("Habit saved. Your mission is ready.");
+  showToast("All 4 habits saved. Today's missions are ready.");
 }
 
-function completeMission(){
-  if(!hasHabit()) return;
-  if(completedToday()){
-    showToast("Today's mission is already complete.");
-    render();
+function completeMission(index){
+  if(!allHabitsReady()) return;
+  if(isMissionDone(index)){
+    showToast("That mission is already complete today.");
     return;
   }
-  state.xp += xpPerCompletion;
-  state.streak += 1;
-  state.totalCompletions += 1;
-  state.lastCompleted = todayKey();
-  state.lastMessage = messages[Math.floor(Math.random() * messages.length)];
+  const key = todayKey();
+  const completed = todaysCompletions().slice();
+  completed.push(index);
+  state.completedByDate[key] = completed;
+  state.xp += xpPerMission;
+  state.totalMissions += 1;
+  if(completed.length === habitCount && state.lastFullDay !== key){
+    state.streak += 1;
+    state.fullDays += 1;
+    state.lastFullDay = key;
+    state.lastMessage = messages[3];
+    showToast("Full habit day complete. +100 XP earned.");
+  }else{
+    state.lastMessage = messages[Math.min(completed.length - 1, messages.length - 1)];
+    showToast("+25 XP added. " + completed.length + " of 4 missions complete.");
+  }
   persist();
   render();
-  showToast("+25 XP added. Streak updated.");
 }
 
 function resetProgress(){
-  const confirmed = window.confirm("Reset XP, streak, and the saved habit?");
+  const confirmed = window.confirm("Reset XP, streak, saved habits, and today's missions?");
   if(!confirmed) return;
   state = {
-    cue:"",
-    routine:"",
-    reward:"",
+    habits:defaultHabits(),
     xp:0,
     streak:0,
-    lastCompleted:"",
-    totalCompletions:0
+    completedByDate:{},
+    fullDays:0,
+    totalMissions:0,
+    lastFullDay:"",
+    lastMessage:""
   };
   localStorage.setItem(storageKey, JSON.stringify(state));
+  buildForms();
   render();
   showToast("Habit Journey has been reset.");
 }
