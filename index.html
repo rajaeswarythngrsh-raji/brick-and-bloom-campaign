@@ -58,6 +58,18 @@ h1{
   margin:0;
 }
 .header-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.account-panel{
+  align-items:flex-end;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.account-status{
+  color:var(--muted);
+  font-size:13px;
+  font-weight:600;
+  text-align:right;
+}
 .grid{
   display:grid;
   grid-template-columns:minmax(0,1fr) minmax(330px,.82fr);
@@ -238,6 +250,8 @@ button:disabled{cursor:not-allowed;filter:grayscale(.2);opacity:.58}
 @media (max-width:860px){
   body{padding:16px}
   .app-header{align-items:flex-start;flex-direction:column}
+  .account-panel{align-items:flex-start;width:100%}
+  .account-status{text-align:left}
   .header-actions{justify-content:flex-start}
   h1{font-size:52px}
   .grid,.stats{grid-template-columns:1fr}
@@ -253,9 +267,14 @@ button:disabled{cursor:not-allowed;filter:grayscale(.2);opacity:.58}
       <p class="eyebrow">4 daily cue-based missions</p>
       <h1>Habit Journey</h1>
     </div>
-    <div class="header-actions">
-      <button class="secondary" type="button" id="editHabitBtn">Edit Habits</button>
-      <button class="ghost" type="button" id="resetBtn">Reset</button>
+    <div class="account-panel">
+      <div class="account-status" id="accountStatus">Using this device only</div>
+      <div class="header-actions">
+        <button class="primary" type="button" id="signInBtn">Sign in with Google</button>
+        <button class="secondary hidden" type="button" id="signOutBtn">Sign out</button>
+        <button class="secondary" type="button" id="editHabitBtn">Edit Habits</button>
+        <button class="ghost" type="button" id="resetBtn">Reset</button>
+      </div>
     </div>
   </header>
 
@@ -306,7 +325,24 @@ button:disabled{cursor:not-allowed;filter:grayscale(.2);opacity:.58}
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+import { doc, getDoc, getFirestore, serverTimestamp, setDoc } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBCM103sDxYScESu2_fakSoOPsi-Ij0Na0",
+  authDomain: "habit-journey-a01f0.firebaseapp.com",
+  projectId: "habit-journey-a01f0",
+  storageBucket: "habit-journey-a01f0.firebasestorage.app",
+  messagingSenderId: "635884173287",
+  appId: "1:635884173287:web:769327a0b6c749d0edaf42"
+};
+
+const firebaseApp = initializeApp(firebaseConfig);
+const auth = getAuth(firebaseApp);
+const db = getFirestore(firebaseApp);
+const provider = new GoogleAuthProvider();
 const storageKey = "habitJourney";
 const habitCount = 4;
 const xpPerMission = 25;
@@ -342,6 +378,8 @@ const badgeRules = [
   { id:"identity", label:"&#127793; Identity Shifter", unlock:function(state){ return state.xp >= 400; } }
 ];
 let state = loadState();
+let currentUser = null;
+let remoteReady = false;
 
 const els = {
   xp:document.getElementById("xp"),
@@ -358,6 +396,9 @@ const els = {
   missionList:document.getElementById("missionList"),
   emptyMission:document.getElementById("emptyMission"),
   saveBtn:document.getElementById("saveBtn"),
+  signInBtn:document.getElementById("signInBtn"),
+  signOutBtn:document.getElementById("signOutBtn"),
+  accountStatus:document.getElementById("accountStatus"),
   editHabitBtn:document.getElementById("editHabitBtn"),
   resetBtn:document.getElementById("resetBtn"),
   formError:document.getElementById("formError"),
@@ -368,8 +409,11 @@ const els = {
 
 buildForms();
 els.saveBtn.addEventListener("click", saveHabits);
+els.signInBtn.addEventListener("click", signInWithGoogle);
+els.signOutBtn.addEventListener("click", signOutOfGoogle);
 els.editHabitBtn.addEventListener("click", function(){ els.builder.scrollIntoView({ behavior:"smooth", block:"start" }); });
 els.resetBtn.addEventListener("click", resetProgress);
+onAuthStateChanged(auth, handleAuthState);
 render();
 
 function blankHabit(){
@@ -400,6 +444,98 @@ function loadState(){
   }catch(error){
     return fallback;
   }
+}
+
+async function handleAuthState(user){
+  currentUser = user;
+  remoteReady = false;
+  updateAccountUI();
+  if(!user){
+    render();
+    return;
+  }
+  try{
+    await loadRemoteState(user);
+    remoteReady = true;
+    updateAccountUI();
+    render();
+    showToast("Signed in. Your habits are synced with Firebase.");
+  }catch(error){
+    console.error(error);
+    showToast("Firebase sync could not load. Using this device for now.");
+    render();
+  }
+}
+
+async function signInWithGoogle(){
+  try{
+    await signInWithPopup(auth, provider);
+  }catch(error){
+    console.error(error);
+    showToast("Google sign-in was not completed.");
+  }
+}
+
+async function signOutOfGoogle(){
+  try{
+    await signOut(auth);
+    currentUser = null;
+    remoteReady = false;
+    updateAccountUI();
+    showToast("Signed out. Changes will stay on this device.");
+  }catch(error){
+    console.error(error);
+    showToast("Sign out did not complete.");
+  }
+}
+
+function updateAccountUI(){
+  if(currentUser){
+    els.signInBtn.classList.add("hidden");
+    els.signOutBtn.classList.remove("hidden");
+    els.accountStatus.textContent = remoteReady ? "Synced as " + displayUserName(currentUser) : "Signing in...";
+  }else{
+    els.signInBtn.classList.remove("hidden");
+    els.signOutBtn.classList.add("hidden");
+    els.accountStatus.textContent = "Using this device only";
+  }
+}
+
+function displayUserName(user){
+  return user.displayName || user.email || "Google user";
+}
+
+async function loadRemoteState(user){
+  const userRef = doc(db, "users", user.uid);
+  const habitsRef = doc(db, "users", user.uid, "habits", "main");
+  const todayRef = doc(db, "users", user.uid, "dailyCompletions", todayKey());
+  const userSnap = await getDoc(userRef);
+  const habitsSnap = await getDoc(habitsRef);
+  const todaySnap = await getDoc(todayRef);
+
+  if(!userSnap.exists() && !habitsSnap.exists() && !todaySnap.exists()){
+    await saveRemoteState(user);
+    return;
+  }
+
+  const remoteUser = userSnap.exists() ? userSnap.data() : {};
+  const remoteHabits = habitsSnap.exists() ? habitsSnap.data() : {};
+  const remoteToday = todaySnap.exists() ? todaySnap.data() : {};
+  const completedByDate = {};
+  completedByDate[todayKey()] = Array.isArray(remoteToday.completed) ? remoteToday.completed : [];
+
+  state = normalizeState({
+    habits:Array.isArray(remoteHabits.habits) ? remoteHabits.habits : defaultHabits(),
+    xp:Number(remoteUser.xp || 0),
+    streak:Number(remoteUser.streak || 0),
+    completedByDate:completedByDate,
+    fullDays:Number(remoteUser.fullDays || 0),
+    totalMissions:Number(remoteUser.totalMissions || 0),
+    lastFullDay:remoteUser.lastFullDay || "",
+    lastMessage:remoteUser.lastMessage || ""
+  });
+  localStorage.setItem(storageKey, JSON.stringify(state));
+  buildForms();
 }
 
 function normalizeState(nextState){
@@ -435,6 +571,40 @@ function migrateOldState(){
 
 function persist(){
   localStorage.setItem(storageKey, JSON.stringify(state));
+  if(currentUser && remoteReady){
+    saveRemoteState(currentUser).catch(function(error){
+      console.error(error);
+      showToast("Saved on this device, but Firebase sync failed.");
+    });
+  }
+}
+
+async function saveRemoteState(user){
+  const key = todayKey();
+  const completed = todaysCompletions();
+  await setDoc(doc(db, "users", user.uid), {
+    displayName:user.displayName || "",
+    email:user.email || "",
+    xp:state.xp,
+    streak:state.streak,
+    fullDays:state.fullDays,
+    totalMissions:state.totalMissions,
+    lastFullDay:state.lastFullDay,
+    lastMessage:state.lastMessage || "",
+    updatedAt:serverTimestamp()
+  }, { merge:true });
+
+  await setDoc(doc(db, "users", user.uid, "habits", "main"), {
+    habits:state.habits,
+    updatedAt:serverTimestamp()
+  }, { merge:true });
+
+  await setDoc(doc(db, "users", user.uid, "dailyCompletions", key), {
+    completed:completed,
+    dailyXp:completed.length * xpPerMission,
+    completedAt:completed.length === habitCount ? serverTimestamp() : null,
+    updatedAt:serverTimestamp()
+  }, { merge:true });
 }
 
 function todayKey(){
