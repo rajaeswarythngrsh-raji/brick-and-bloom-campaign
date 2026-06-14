@@ -1,0 +1,29 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null && request.auth.token.email == "rajaeswarythngrsh@gmail.com";
+    }
+
+    match /submissions/{submissionId} {
+      allow create: if true
+        && request.resource.data.source == "brick_and_bloom_free_play_tee"
+        && request.resource.data.redemptionMethod == "self_collect"
+        && request.resource.data.pickupLocation == "in-house"
+        && !("homeAddress" in request.resource.data)
+        && request.resource.data.privacyConsent == true
+        && request.resource.data.promoConsent == true;
+
+      allow read: if isAdmin();
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(["fulfillmentStatus", "adminNotes", "updatedAt"]);
+      allow delete: if isAdmin();
+    }
+
+    match /mail/{mailId} {
+      allow create: if true;
+      allow read, update, delete: if isAdmin();
+    }
+  }
+}
