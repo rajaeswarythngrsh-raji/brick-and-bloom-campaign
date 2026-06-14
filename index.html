@@ -63,24 +63,25 @@ body{
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
 import {
-  addDoc, collection, deleteDoc, doc, getDocs, getFirestore, query,
-  serverTimestamp, updateDoc, where
-} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+  get, getDatabase, push, ref, remove, serverTimestamp, set, update
+} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-database.js";
 
 const { createElement: h, useEffect, useMemo, useState } = React;
 
 const firebaseConfig = {
-  apiKey: "AIzaSyBCM103sDxYScESu2_fakSoOPsi-Ij0Na0",
-  authDomain: "habit-journey-a01f0.firebaseapp.com",
-  projectId: "habit-journey-a01f0",
-  storageBucket: "habit-journey-a01f0.firebasestorage.app",
-  messagingSenderId: "635884173287",
-  appId: "1:635884173287:web:769327a0b6c749d0edaf42"
+  apiKey: "AIzaSyANk1LreWQ3JyXo0z70DJ8RKSHHw-wVyWM",
+  authDomain: "bb-campaign.firebaseapp.com",
+  databaseURL: "REPLACE_WITH_REALTIME_DATABASE_URL",
+  projectId: "bb-campaign",
+  storageBucket: "bb-campaign.firebasestorage.app",
+  messagingSenderId: "389613323815",
+  appId: "1:389613323815:web:8dce260101d3c45949f002"
 };
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
-const db = getFirestore(app);
+const databaseReady = !firebaseConfig.databaseURL.includes("REPLACE_WITH");
+const db = databaseReady ? getDatabase(app) : null;
 const provider = new GoogleAuthProvider();
 const adminEmail = "rajaeswarythngrsh@gmail.com";
 const source = "brick_and_bloom_free_play_tee";
@@ -264,8 +265,10 @@ function PublicCampaign(){
       updatedAt: serverTimestamp()
     };
     try{
-      const submissionRef = await addDoc(collection(db, "submissions"), payload);
-      rememberSubmission(form, submissionRef.id);
+      if(!databaseReady) throw new Error("Realtime Database URL is not configured yet.");
+      const submissionRef = push(ref(db, "submissions"));
+      await set(submissionRef, payload);
+      rememberSubmission(form, submissionRef.key);
       setForm(emptyForm);
       setStatus({
         type:"success",
@@ -280,7 +283,7 @@ function PublicCampaign(){
       });
     }catch(error){
       console.error(error);
-      setStatus({ type:"error", message:"Your request could not be submitted. Please check the Firebase setup and try again." });
+      setStatus({ type:"error", message:databaseReady ? "Your request could not be submitted. Please check the Firebase setup and try again." : "Realtime Database is not connected yet. Create Realtime Database in Firebase, then send me its databaseURL so I can finish the setup." });
     }finally{
       setSubmitting(false);
     }
@@ -476,6 +479,7 @@ function scoreLead(form){
 }
 
 async function queueEmails(payload){
+  if(!databaseReady) return;
   const submittedDetails = [
     "Name: " + payload.fullName,
     "T-shirt Size: " + payload.tshirtSize,
@@ -516,12 +520,12 @@ Promotional Consent: ${payload.promoConsent ? "Yes" : "No"}
 Lead Temperature: ${payload.leadTemperature}
 Dashboard link: ${location.origin}${location.pathname}#admin`;
   await Promise.all([
-    addDoc(collection(db, "mail"), {
+    set(push(ref(db, "mail")), {
       to: payload.email,
       replyTo: adminEmail,
       message: { subject:"Your Brick & Bloom Play Tee Request Has Been Received", text:userText }
     }),
-    addDoc(collection(db, "mail"), {
+    set(push(ref(db, "mail")), {
       to: adminEmail,
       replyTo: payload.email,
       message: { subject:"New Brick & Bloom Play Tee Lead Submission", text:adminText }
@@ -546,28 +550,31 @@ function AdminDashboard({ user, isAdmin, authReady }){
   async function loadRows(){
     setLoading(true);
     try{
-      const snap = await getDocs(query(collection(db, "submissions"), where("source", "==", source)));
-      const nextRows = snap.docs
-        .map(item => ({ id:item.id, ...item.data() }))
+      if(!databaseReady) throw new Error("Realtime Database URL is not configured yet.");
+      const snap = await get(ref(db, "submissions"));
+      const data = snap.exists() ? snap.val() : {};
+      const nextRows = Object.entries(data)
+        .map(([id, value]) => ({ id, ...value }))
+        .filter(item => item.source === source)
         .sort((a, b) => dateMs(b.submittedAt) - dateMs(a.submittedAt));
       setRows(nextRows);
       setMessage("");
     }catch(error){
       console.error(error);
-      setMessage("Submissions could not be loaded. Check Firestore indexes and admin permissions.");
+      setMessage(databaseReady ? "Submissions could not be loaded. Check Realtime Database rules and admin permissions." : "Realtime Database is not connected yet. Create Realtime Database in Firebase, then add its databaseURL to this app.");
     }finally{
       setLoading(false);
     }
   }
 
   async function updateRow(id, patch){
-    await updateDoc(doc(db, "submissions", id), { ...patch, updatedAt:serverTimestamp() });
+    await update(ref(db, "submissions/" + id), { ...patch, updatedAt:serverTimestamp() });
     setRows(prev => prev.map(row => row.id === id ? { ...row, ...patch } : row));
   }
 
   async function deleteRow(id){
     if(!confirm("Delete this submission?")) return;
-    await deleteDoc(doc(db, "submissions", id));
+    await remove(ref(db, "submissions/" + id));
     setRows(prev => prev.filter(row => row.id !== id));
   }
 

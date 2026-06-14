@@ -1,0 +1,16 @@
+{
+  "rules": {
+    "submissions": {
+      ".read": "auth != null && auth.token.email == 'rajaeswarythngrsh@gmail.com'",
+      "$submissionId": {
+        ".write": "(!data.exists() && newData.child('source').val() == 'brick_and_bloom_free_play_tee' && newData.child('redemptionMethod').val() == 'self_collect' && newData.child('pickupLocation').val() == 'in-house' && newData.child('privacyConsent').val() == true && newData.child('promoConsent').val() == true) || (auth != null && auth.token.email == 'rajaeswarythngrsh@gmail.com')"
+      }
+    },
+    "mail": {
+      ".read": "auth != null && auth.token.email == 'rajaeswarythngrsh@gmail.com'",
+      "$mailId": {
+        ".write": "!data.exists()"
+      }
+    }
+  }
+}
